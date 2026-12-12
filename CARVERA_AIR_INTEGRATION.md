@@ -1,0 +1,191 @@
+# Carvera Air Integration Assessment
+
+## Summary
+
+A Makera Carvera Air may not be directly compatible with this library by changing only the serial port settings or adding a few command names. The Carvera firmware is based on Smoothieware, so its transport and command/report conventions overlap with this Grbl/FluidNC parser, but the machine also adds Carvera-specific states, fields, motion commands, and community-firmware features.
+
+The result is that a working integration will likely require an adapter/protocol mode rather than treating every line of input as a standard FluidNC report.
+
+## What appears compatible
+
+The official Makera firmware and the community controller use a GRBL-like status report format:
+
+```text
+<State|MPos:x,y,z,...|WPos:x,y,z,...|F:...|S:...>
+```
+
+This library already has foundations for:
+
+- `<...>` status report parsing
+- `MPos` and `WPos` position fields
+- machine state reporting
+- feed and spindle data
+- six-axis callback structures
+- real-time command constants
+- weak callback hooks for application-specific behavior
+
+The likely shared protocol surfaces include:
+
+- `?` for status reports
+- `$J` for incremental jogging
+- `Ctrl-X` / `0x18` for reset
+- axis names `X`, `Y`, `Z`, `A`, `B`, and `C`
+- position, feed, spindle, limit, and offset information
+
+## Findings from the community controller and firmware
+
+### 1. Carvera is Smoothie-based
+
+The official [Carvera firmware repository](https://github.com/MakeraInc/CarveraFirmware) describes a Smoothieware branch for Makera CNC machines. The public firmware implementation:
+
+- returns `<State|MPos:...|WPos:...>` status reports
+- implements `$J` jogging
+- supports multiple registered motors
+- exposes Carvera-specific status fields
+- has a GRBL-like line/query interface for the controller
+
+### 2. The community controller already implements the required concepts
+
+The [Carvera Community Controller](https://github.com/Carvera-Community/Carvera_Controller) contains the most useful open-source reference for integration behavior. Its pendant and controller code demonstrates support for:
+
+- USB and Wi-Fi streams
+- WHB04 pendant HID input
+- gamepad input
+- step and continuous jogging
+- firmware feature detection
+- community-firmware version gating
+- Carvera machine states and fields
+- status polling
+
+The community controller has special continuous-jog handling:
+
+- step jog: `$J X/Y/Z/A...`
+- continuous jog: `$J -c X/Y/Z/A...`
+- stop continuous jog: real-time `Ctrl-Y` (`0x19`)
+- status polling during continuous jog: `?` plus the `0x1A` keepalive sequence
+
+These behaviors are not present in the base Grbl/FluidNC protocol assumptions.
+
+### 3. Status reports contain more than basic Grbl fields
+
+The firmware status report is stateful and may include fields in addition to `MPos` and `WPos`, including:
+
+| Field | Purpose |
+|---|---|
+| `MPos` | Machine coordinates |
+| `WPos` | Work coordinates |
+| `F` | Current/requested feed and feed conversion data |
+| `S` | Current/requested spindle and vacuum data |
+| `T` | Active tool and tool offset |
+| `W` | Wireless-probe voltage |
+| `L` | Laser mode, state, testing, power, and scale |
+| `CC` | Cutter-compensation state in community firmware |
+
+The parser would need to ignore unknown fields safely and retain callbacks for fields that an application wants to display.
+
+### 4. State names differ from a standard GRBL subset
+
+The firmware may report `Idle`, `Run`, `Hold`, `Home`, `Alarm`, `Sleep`, `Pause`, `Wait`, and `Tool`. Some of these require application-specific UI behavior or feature gating.
+
+### 5. Community firmware detection matters
+
+The community controller gates capabilities by firmware detection and version. Examples include:
+
+- continuous jogging requires community firmware 2.0.0 or later
+- some 3D probe features use community firmware
+- laser controls and some advanced configuration are community-firmware-only
+- newer firmware versions add fields and behavior
+
+An integration should not assume that a community-only command is accepted by an official or older firmware.
+
+## Additional protocol differences to verify
+
+The following items were not established by source inspection alone:
+
+- the externally supported Carvera Air serial ports
+- the supported USB and Wi-Fi baud/configuration details
+- whether the Carvera Air and original Carvera expose the same interface
+- exact status-report variations across firmware releases
+- whether `MPos`/`WPos` include or omit all five axes consistently
+- accepted `$J` syntax for the target firmware
+- whether continuous jog and keepalive bytes are identical across community releases
+- whether real-time bytes can be sent over all supported transports
+- the exact machine-limit and homing behavior
+- whether internal controller interfaces are user-accessible or safe to connect to
+
+Do not assume that a particular port or baud rate is valid without documentation or hardware-level confirmation.
+
+## Required library changes
+
+The most complete implementation would add:
+
+1. **A Carvera/Smoothie report mode**
+   - Preserve existing Grbl/FluidNC behavior as the default.
+   - Add parsing for Carvera-only state names and fields.
+   - Make unknown fields non-fatal.
+
+2. **Five-axis-aware callbacks**
+   - The parser already supports up to six axes.
+   - Verify axis ordering and callback behavior for X/Y/Z/A/B/C across the target firmware.
+
+3. **Carvera command helpers**
+   - Step jog generation
+   - Continuous jog start/stop helpers
+   - Status polling
+   - keepalive handling where required
+
+4. **Protocol capability detection**
+   - Detect or configure an application as FluidNC, standard Smoothie/Grbl, or Carvera community firmware.
+   - Gate community-only commands on detected firmware capability.
+
+5. **Transport hooks**
+   - Keep `fnc_getchar()` and `fnc_putchar()` as the abstraction.
+   - Implement USB serial or Wi-Fi only in the application, unless the library is made transport-specific.
+
+6. **Community-format unit tests**
+   - Parser tests for every known status field
+   - State parsing tests
+   - malformed/unknown-field tests
+   - command-generation tests
+
+## Recommended next steps
+
+1. **Confirm the public interface**
+   - Obtain Makera or community documentation naming the supported external port, firmware version, and baud/configuration.
+   - Do not probe internal/debug interfaces unless their use is explicitly documented.
+
+2. **Run a read-only status capture**
+   - Send only `?` or the documented status query.
+   - Record raw responses for idle, hold, run, homing, alarm, and job-complete states.
+   - Check official and community firmware versions separately.
+
+3. **Use the existing parser with a small adapter**
+   - Start with status and position parsing.
+   - Add callbacks only after response variations are identified.
+   - Keep motion commands disabled until status parsing and transport behavior are validated.
+
+4. **Build a firmware capability table**
+   - Define exact supported fields and commands per firmware version.
+   - Record response differences found in captured traces.
+
+5. **Add safe incremental jogging**
+   - Validate `$J` in a controlled environment with a small step size.
+   - Require idle/hold checks and an immediate stop path.
+   - Add continuous jog only after `$J -c`, `0x19`, and keepalive behavior are traced.
+
+6. **Add hardware controls last**
+   - Add WHB04 HID support after transport and motion behavior are stable.
+   - Test Windows and Linux HID device layouts separately.
+   - Treat gamepad support as an optional independent input adapter.
+
+## Initial acceptance criteria
+
+This integration should be considered minimally useful only when it can:
+
+- open and retain only the documented external connection
+- read raw status reports without corrupting data
+- parse state and X/Y/Z/A/B/C positions reliably
+- display feed/spindle/tool/laser data when available
+- reject unsupported or unknown firmware commands safely
+- send an incremental jog and stop it in the target firmware
+- perform no motion unless the user explicitly triggers it

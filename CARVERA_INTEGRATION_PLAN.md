@@ -6,19 +6,23 @@ This file is the working checklist for the Carvera Air integration. Work is orga
 
 - [x] **Repository research:** inspect the parser, Makera firmware, and Community Controller architecture.
 - [ ] **Wi-Fi interface verification:** confirm the target Carvera Air uses the documented Community Controller Wi-Fi path; verify network discovery/connection and capture read-only status responses. Source-level defaults are recorded below, but target hardware behavior is not yet verified.
-- [ ] **Protocol mapping:** map connection setup, Smoothie/Makera protocol detection, command encoding, realtime bytes, status reports, firmware identity, and supported capabilities.
+- [x] **Stable-release protocol mapping:** map the Community Controller `v2.3.0` connection, protocol negotiation, command/realtime encoding, and status-field conventions from source. Hardware/firmware-version behavior remains unverified.
+- [ ] **Live protocol verification:** compare target-machine firmware identity and read-only status responses with the stable-release source mapping.
 - [ ] **Read-only parser integration:** implement only verified Carvera status/state parsing and focused parser tests. Preserve current Grbl/FluidNC behavior.
 - [ ] **Step-jog integration:** after status handling is validated, add capability-gated incremental jog command generation and an explicit stop path; test without enabling motion by default.
 - [ ] **Continuous-jog integration:** only after step jogging is validated, add community-firmware continuous jog, keepalive, stop, and version/capability handling.
 - [ ] **Final documentation and regression check:** record verified behavior and run focused plus existing protocol/parser tests.
 
-## Verified from Community Controller source
+## Baseline and verified source behavior
 
-- The project has a Carvera Air config (`config_ca1.json`) with default machine name `CARVERA_AIR_01001`.
+- Baseline: latest stable Community Controller release as of 2026-12-12 is `v2.3.0`, tag commit `8dc7f14d7a6933be9f640da93b5961d0d473c549`.
+- The release includes a Carvera Air config (`config_ca1.json`) with default machine name `CARVERA_AIR_01001`.
 - Wi-Fi TCP command/status transport defaults to port `2222`.
 - The machine detector listens on UDP port `3333` for advertisements containing the machine name, address, port, and busy flag.
-- The controller separates its TCP stream transport from its communication protocol. The protocol session supports legacy newline-delimited Smoothie and Makera framed traffic.
-- The controller's continuous jog implementation uses `$J -c`, sends `Ctrl-Y` (`0x19`) to stop, and uses a protocol-dependent status keepalive while jogging.
+- On connection, the controller probes with raw `echo echo\n`: an echo response selects newline-delimited Smoothie mode; no response selects Makera framed mode. This is a non-motion command, but not a status-only query.
+- Smoothie commands use newline-delimited text and raw realtime bytes. Makera commands use `CTRL_MULTI` (`0xA2`) frames and realtime bytes use `CTRL_SINGLE` (`0xA1`) frames; incoming status text is also carried in frames.
+- Status reports have `<state|field:value|...>` text inside the selected transport. `MPos`/`WPos` axis counts vary; `F`, `S`, and other optional Carvera fields have payload shapes that differ from standard Grbl.
+- The controller's continuous jog implementation uses `$J -c`, sends `Ctrl-Y` (`0x19`) to stop, and uses `?` + `Ctrl-Z` (`0x1A`) as Makera keepalive versus `?1` in Smoothie mode.
 
 These are source-level findings, not proof that the target machine is reachable on a particular network or that every firmware version behaves identically.
 
@@ -32,4 +36,4 @@ These are source-level findings, not proof that the target machine is reachable 
 
 ## Current status
 
-The initial source review confirms a Carvera Air configuration and a Wi-Fi TCP/UDP implementation in the Community Controller. Hardware/network confirmation and raw status captures are outstanding, so protocol implementation must wait for that evidence.
+The source-level mapping is complete against `v2.3.0`. Hardware/network confirmation, target firmware identity, and raw status captures are outstanding. Do not begin live motion validation until those are available.

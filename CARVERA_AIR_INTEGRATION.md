@@ -55,7 +55,29 @@ The Community Controller source provides a Wi-Fi transport for TCP command/statu
 
 This confirms the Community Controller's Wi-Fi implementation is relevant to Carvera Air and gives us source-level defaults to follow. It does **not** by itself verify the network configuration or exact response behavior of a particular Carvera Air. Confirm these on the target machine before relying on them.
 
-### 3. The community controller already implements the required concepts
+### 3. Protocol mapping from the latest stable controller release
+
+As of 2026-12-12, the latest stable Community Controller release is `v2.3.0` (tag commit `8dc7f14d7a6933be9f640da93b5961d0d473c549`). Findings below are based on that release rather than its newer development branch.
+
+The Wi-Fi TCP stream is separate from the machine protocol:
+
+- On connect, the controller sends the raw ASCII probe `echo echo\n` up to three times. An `echo` response selects legacy Smoothie text mode; no response selects Makera framed mode. This probe does not request motion, but it is a command, so the connection sequence is not strictly status-query-only.
+- In Smoothie mode, G-code is newline-delimited and realtime bytes are sent raw.
+- In Makera mode, G-code commands are sent in `CTRL_MULTI` frames (`0xA2`) and realtime bytes in `CTRL_SINGLE` frames (`0xA1`). Frames use header `0x8668` and end marker `0x55AA`.
+- Incoming Makera status responses are decoded from frames before the controller receives the text status report. The parser library cannot consume the TCP byte stream directly in Makera mode without an equivalent frame adapter.
+- `$J` and `$J -c` are sent as normal commands. In continuous mode, the controller sends `Ctrl-Y` (`0x19`) to stop. While jogging, status keepalive is `?` + `Ctrl-Z` (`0x1A`) in Makera mode, versus `?1` in Smoothie mode; each character is encoded by the selected protocol.
+
+The stable controller's status parser confirms the following common fields:
+
+- `MPos` and `WPos` are comma-separated coordinates; the number of axes must be read from the report rather than assumed.
+- `F` carries current feed, target feed, and feed override; older firmware may append a spindle-temperature value.
+- `S` carries current spindle RPM, target RPM, and override, followed by firmware-dependent values such as vacuum state, temperatures, and output mode.
+- `T` carries active tool and offset, with optional target-tool fields.
+- Other optional fields include `R`, `G`, `C`, `L`, `P`, `A`, `O`, `CC`, and `H`.
+
+The report field names overlap with Grbl but their payloads do not always have the same shape. Preserve raw values or use a Carvera-specific callback rather than interpreting these fields as standard Grbl fields without validation.
+
+### 4. The community controller already implements the required concepts
 
 The [Carvera Community Controller](https://github.com/Carvera-Community/Carvera_Controller) contains the most useful open-source reference for integration behavior. Its pendant and controller code demonstrates support for:
 
@@ -77,7 +99,7 @@ The community controller has special continuous-jog handling:
 
 These behaviors are not present in the base Grbl/FluidNC protocol assumptions.
 
-### 4. Status reports contain more than basic Grbl fields
+### 5. Status reports contain more than basic Grbl fields
 
 The firmware status report is stateful and may include fields in addition to `MPos` and `WPos`, including:
 
@@ -94,11 +116,11 @@ The firmware status report is stateful and may include fields in addition to `MP
 
 The parser would need to ignore unknown fields safely and retain callbacks for fields that an application wants to display.
 
-### 5. State names differ from a standard GRBL subset
+### 6. State names differ from a standard GRBL subset
 
 The firmware may report `Idle`, `Run`, `Hold`, `Home`, `Alarm`, `Sleep`, `Pause`, `Wait`, and `Tool`. Some of these require application-specific UI behavior or feature gating.
 
-### 6. Community firmware detection matters
+### 7. Community firmware detection matters
 
 The community controller gates capabilities by firmware detection and version. Examples include:
 

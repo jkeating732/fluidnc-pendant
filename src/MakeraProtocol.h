@@ -14,6 +14,8 @@ extern "C" {
 #define MAKERA_MAX_FRAME_BODY 8200
 #define MAKERA_JOG_DISTANCE_SCALE 10000
 #define MAKERA_DEFAULT_JOG_FEED_MM_MIN 10000
+#define MAKERA_CONTINUOUS_JOG_STOP_BYTE 0x19
+#define MAKERA_CONTINUOUS_JOG_KEEPALIVE_BYTE 0x1A
 
 #define MAKERA_CTRL_SINGLE 0xA1
 #define MAKERA_CTRL_MULTI 0xA2
@@ -102,6 +104,35 @@ size_t makera_encode_step_jog(
     uint8_t* output,
     size_t output_capacity
 );
+
+// Format a Community Controller-style continuous jog as a NUL-terminated
+// command, e.g. "$J -c X1 F500". Direction must be -1 or 1. A zero feed
+// omits F. No machine-specific capability, distance, or feed limits are
+// imposed, and the result has no line terminator.
+size_t makera_format_continuous_jog_command(
+    char axis,
+    int8_t direction,
+    uint32_t feed_mm_min,
+    char* output,
+    size_t output_capacity
+);
+
+// Format and Makera-frame one continuous-jog command.
+size_t makera_encode_continuous_jog(
+    char axis,
+    int8_t direction,
+    uint32_t feed_mm_min,
+    uint8_t* output,
+    size_t output_capacity
+);
+
+// Encode the Community Controller's continuous-jog stop (Ctrl-Y, 0x19) as a
+// Makera realtime frame.
+size_t makera_encode_continuous_jog_stop(uint8_t* output, size_t output_capacity);
+
+// Encode the Makera continuous-jog keepalive/status sequence ('?' then 0x1A)
+// as two adjacent realtime frames. Send the returned bytes together.
+size_t makera_encode_continuous_jog_keepalive(uint8_t* output, size_t output_capacity);
 
 #ifdef __cplusplus
 }

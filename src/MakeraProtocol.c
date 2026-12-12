@@ -48,6 +48,10 @@ static uint16_t frame_crc(uint16_t body_length, const uint8_t* body, size_t body
     return crc;
 }
 
+static int valid_jog_axis(char axis) {
+    return axis != '\0' && strchr("XYZABC", axis) != NULL;
+}
+
 void makera_decoder_init(makera_decoder_t* decoder) {
     if (decoder != NULL) {
         reset_decoder(decoder);
@@ -208,7 +212,7 @@ size_t makera_format_step_jog_command(
     size_t output_capacity
 ) {
     axis = (char)toupper((unsigned char)axis);
-    if (output == NULL || strchr("XYZABC", axis) == NULL || distance_1e4 == 0) {
+    if (output == NULL || !valid_jog_axis(axis) || distance_1e4 == 0) {
         return 0;
     }
 
@@ -259,4 +263,73 @@ size_t makera_encode_step_jog(
     }
 
     return makera_encode_control_command((const uint8_t*)command, command_length, output, output_capacity);
+}
+
+size_t makera_format_continuous_jog_command(
+    char axis,
+    int8_t direction,
+    uint32_t feed_mm_min,
+    char* output,
+    size_t output_capacity
+) {
+    axis = (char)toupper((unsigned char)axis);
+    if (output == NULL || !valid_jog_axis(axis) || (direction != -1 && direction != 1)) {
+        return 0;
+    }
+
+    const int command_length = feed_mm_min == 0
+        ? snprintf(output, output_capacity, "$J -c %c%d", axis, direction)
+        : snprintf(output, output_capacity, "$J -c %c%d F%lu", axis, direction, (unsigned long)feed_mm_min);
+    if (command_length < 0 || (size_t)command_length >= output_capacity) {
+        if (output_capacity != 0) {
+            output[0] = '\0';
+        }
+        return 0;
+    }
+
+    return (size_t)command_length;
+}
+
+size_t makera_encode_continuous_jog(
+    char axis,
+    int8_t direction,
+    uint32_t feed_mm_min,
+    uint8_t* output,
+    size_t output_capacity
+) {
+    char command[64];
+    const size_t command_length =
+        makera_format_continuous_jog_command(axis, direction, feed_mm_min, command, sizeof(command));
+    if (command_length == 0) {
+        return 0;
+    }
+
+    return makera_encode_control_command((const uint8_t*)command, command_length, output, output_capacity);
+}
+
+size_t makera_encode_continuous_jog_stop(uint8_t* output, size_t output_capacity) {
+    return makera_encode_realtime(MAKERA_CONTINUOUS_JOG_STOP_BYTE, output, output_capacity);
+}
+
+size_t makera_encode_continuous_jog_keepalive(uint8_t* output, size_t output_capacity) {
+    const size_t realtime_frame_size = MAKERA_FRAME_OVERHEAD + 1;
+    if (output == NULL || output_capacity < realtime_frame_size * 2) {
+        return 0;
+    }
+
+    const size_t status_frame_length = makera_encode_realtime('?', output, output_capacity);
+    if (status_frame_length == 0) {
+        return 0;
+    }
+
+    const size_t keepalive_frame_length = makera_encode_realtime(
+        MAKERA_CONTINUOUS_JOG_KEEPALIVE_BYTE,
+        output + status_frame_length,
+        output_capacity - status_frame_length
+    );
+    if (keepalive_frame_length == 0) {
+        return 0;
+    }
+
+    return status_frame_length + keepalive_frame_length;
 }

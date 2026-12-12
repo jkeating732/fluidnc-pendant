@@ -83,6 +83,41 @@ The parser now provides an optional `show_status_field(key, value)` callback for
 
 It provides `makera_format_step_jog_command()` to generate the Community Controller's `$J <axis><delta> [F<feed>]` command as transport-independent text, and `makera_encode_step_jog()` as a convenience that wraps the command in a Makera frame. The text formatter does not append a line terminator; a host using newline-delimited Smoothie mode must add it, while Makera mode should use the frame wrapper. `MAKERA_DEFAULT_JOG_FEED_MM_MIN` matches the controller's default jog feed of 10,000 mm/min; passing zero omits `F`, as when the controller is configured to use its firmware/default feed. The library imposes no machine-specific travel or feed caps; the host application must validate those values and only send after an explicit user jog action.
 
+## Continuous-jog protocol helpers and test guide
+
+Continuous jogging is a Community Controller feature, not a standard Grbl/FluidNC capability. The library now provides protocol helpers, but it does not detect firmware capabilities, maintain jog state, open a connection, or send commands.
+
+`makera_format_continuous_jog_command(axis, direction, feed, text, capacity)` formats a command such as `$J -c X1 F500`; direction must be `1` or `-1`, and a feed of zero omits `F`. The text has no line terminator. `makera_encode_continuous_jog()` formats and wraps that command in a Makera frame. In Smoothie text mode, append a newline and send the command through the established text transport instead.
+
+For example, `makera_encode_continuous_jog('X', 1, 500, frame, sizeof(frame))` returns a Makera `CTRL_MULTI` frame containing `$J -c X1 F500`. The helper only creates bytes; it does not start a jog until the host sends that frame.
+
+Continuous jog is stopped with Ctrl-Y (`0x19`). Use `makera_encode_continuous_jog_stop()` in Makera mode; in Smoothie mode, send the raw byte `0x19`. While a continuous jog is active, the reference controller's keepalive/status sequence is `?` followed by Ctrl-Z (`0x1A`) in Makera mode, or the two raw bytes `?1` in Smoothie mode. `makera_encode_continuous_jog_keepalive()` returns the two Makera realtime frames concatenated; send the returned bytes together so another command cannot be interleaved between them.
+
+The host must gate continuous jogging on positively identified firmware support and a connected, ready machine. Start only from an explicit held control, send the stop byte immediately when that control is released, stop sending keepalives while stopping, and wait for the firmware's `^Y` stop acknowledgement before allowing another continuous jog. These helpers impose no motion or feed limits and do not implement this state machine.
+
+### Offline test
+
+From the repository root, build and run the protocol regression test:
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -I src \
+  tests/test_makera_protocol.c src/MakeraProtocol.c \
+  -o /tmp/test_makera_protocol
+/tmp/test_makera_protocol
+```
+
+This checks command text, Makera framing, stop-byte encoding, and the two-frame keepalive sequence. It is an offline encoding test and does not connect to a machine or cause motion.
+
+### Before a live test
+
+1. Confirm the machine is running a Community Controller-compatible firmware version and that the host has positively detected continuous-jog support. Do not infer support from the ability to connect.
+2. Verify status reporting and the selected transport mode before enabling any jog control. Protocol discovery itself must not send a jog.
+3. Configure a conservative feed and follow the machine manufacturer's operating and safety procedures. Keep the work area clear and the machine's stop control accessible.
+4. Bind jog start to an explicit press/hold and Ctrl-Y to release. Confirm the host stops keepalives after release, observes `^Y`, and does not restart jogging automatically.
+5. Test one axis and direction at a time. If the stop acknowledgement or expected state transition is missing, end the test rather than retrying motion.
+
+No live continuous-jog command has been sent from this library. A host application with a real transport and machine access is required for hardware validation.
+
 ### 4. The community controller already implements the required concepts
 
 The [Carvera Community Controller](https://github.com/Carvera-Community/Carvera_Controller) contains the most useful open-source reference for integration behavior. Its pendant and controller code demonstrates support for:

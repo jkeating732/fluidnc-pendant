@@ -105,6 +105,66 @@ int main(void) {
     assert(makera_format_step_jog_command('X', 1000, 1000, step_jog_command, 8) == 0);
     assert(step_jog_command[0] == '\0');
 
+    static const char expected_continuous_jog[] = "$J -c X1";
+    char continuous_jog_command[64];
+    assert(
+        makera_format_continuous_jog_command('x', 1, 0, continuous_jog_command, sizeof(continuous_jog_command)) ==
+        sizeof(expected_continuous_jog) - 1
+    );
+    assert(strcmp(continuous_jog_command, expected_continuous_jog) == 0);
+
+    static const char expected_negative_continuous_jog[] = "$J -c Y-1 F750";
+    assert(makera_format_continuous_jog_command(
+               'y',
+               -1,
+               750,
+               continuous_jog_command,
+               sizeof(continuous_jog_command)
+           ) == sizeof(expected_negative_continuous_jog) - 1);
+    assert(strcmp(continuous_jog_command, expected_negative_continuous_jog) == 0);
+    assert(
+        makera_format_continuous_jog_command('X', 0, 750, continuous_jog_command, sizeof(continuous_jog_command)) == 0
+    );
+    assert(
+        makera_format_continuous_jog_command('X', 2, 750, continuous_jog_command, sizeof(continuous_jog_command)) == 0
+    );
+    assert(
+        makera_format_continuous_jog_command('\0', 1, 750, continuous_jog_command, sizeof(continuous_jog_command)) == 0
+    );
+    assert(makera_format_step_jog_command('\0', 1000, 1000, step_jog_command, sizeof(step_jog_command)) == 0);
+
+    static const uint8_t expected_continuous_jog_payload[] = "$J -c X1 F750";
+    const size_t continuous_jog_length =
+        makera_encode_continuous_jog('X', 1, 750, frame, sizeof(frame));
+    assert(continuous_jog_length == sizeof(expected_continuous_jog_payload) - 1 + 9);
+    reset_capture();
+    assert(feed_frame(&decoder, frame, continuous_jog_length) == MAKERA_DECODE_FRAME);
+    assert(received_type == MAKERA_CTRL_MULTI);
+    assert(received_length == sizeof(expected_continuous_jog_payload) - 1);
+    assert(memcmp(received_payload, expected_continuous_jog_payload, received_length) == 0);
+
+    const size_t stop_frame_length = makera_encode_continuous_jog_stop(frame, sizeof(frame));
+    reset_capture();
+    assert(feed_frame(&decoder, frame, stop_frame_length) == MAKERA_DECODE_FRAME);
+    assert(received_type == MAKERA_CTRL_SINGLE);
+    assert(received_length == 1);
+    assert(received_payload[0] == MAKERA_CONTINUOUS_JOG_STOP_BYTE);
+
+    uint8_t keepalive_frames[20];
+    const size_t keepalive_length =
+        makera_encode_continuous_jog_keepalive(keepalive_frames, sizeof(keepalive_frames));
+    assert(keepalive_length == sizeof(keepalive_frames));
+    reset_capture();
+    assert(feed_frame(&decoder, keepalive_frames, 10) == MAKERA_DECODE_FRAME);
+    assert(received_count == 1);
+    assert(received_type == MAKERA_CTRL_SINGLE);
+    assert(received_payload[0] == '?');
+    assert(feed_frame(&decoder, keepalive_frames + 10, 10) == MAKERA_DECODE_FRAME);
+    assert(received_count == 2);
+    assert(received_type == MAKERA_CTRL_SINGLE);
+    assert(received_payload[0] == MAKERA_CONTINUOUS_JOG_KEEPALIVE_BYTE);
+    assert(makera_encode_continuous_jog_keepalive(keepalive_frames, sizeof(keepalive_frames) - 1) == 0);
+
     static const uint8_t step_jog_omitted_feed[] = "$J X0.1000";
     const size_t step_jog_no_feed_length = makera_encode_step_jog('x', 1000, 0, frame, sizeof(frame));
     reset_capture();

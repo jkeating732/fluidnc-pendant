@@ -9,12 +9,13 @@ This file is the working checklist for the Carvera Air integration. Work is orga
 - [x] **Stable-release protocol mapping:** map the Community Controller `v2.3.0` connection, protocol negotiation, command/realtime encoding, and status-field conventions from source. Hardware/firmware-version behavior remains unverified.
 - [x] **Makera frame codec:** implement a transport-independent encoder/streaming decoder for the stable-release frame format, with CRC and invalid-input tests. TCP/Wi-Fi remains the host application's responsibility.
 - [x] **Step-jog protocol integration:** format one axis increment using the stable-release `$J` convention as transport-independent text, with an optional Makera-frame wrapper; expose the Community Controller's 10,000 mm/min default and allow `F` omission. No machine-specific caps are applied by the library.
+- [x] **Continuous-jog protocol helpers:** format `$J -c` commands, encode the Makera stop byte, and construct the Makera keepalive/status sequence; cover helper behavior with offline tests.
 - [ ] **Host-side jog gating and live validation:** the host must gate jogging on detected capabilities, apply machine-specific movement/feed limits, and send only after an explicit user action. This library has no host send path, and no live motion has been tested.
 - [ ] **Live protocol verification:** compare target-machine firmware identity and read-only status responses with the stable-release source mapping.
 - [x] **Parser callback groundwork:** expose each raw `key:value` status field through an optional callback and make absent legacy `FS` values deterministic; add a focused C regression test.
 - [ ] **Read-only parser integration:** map verified Carvera status/state fields into application callbacks using captured target reports. Preserve current Grbl/FluidNC behavior.
-- [ ] **Continuous-jog integration:** only after step jogging is validated, add community-firmware continuous jog, keepalive, stop, and version/capability handling.
-- [ ] **Final documentation and regression check:** record verified behavior and run focused plus existing protocol/parser tests.
+- [ ] **Host-side continuous-jog lifecycle:** gate by detected firmware capability, stop on input release, suppress keepalives while stopping, and wait for `^Y` acknowledgement. Requires the host application and machine access.
+- [x] **Protocol documentation and offline regression check:** document the command/stop/keepalive helpers and offline plus live-test requirements; run focused protocol/parser tests.
 
 ## Baseline and verified source behavior
 
@@ -44,4 +45,4 @@ These are source-level findings, not proof that the target machine is reachable 
 The source-level mapping is complete against `v2.3.0`. Hardware/network confirmation, target firmware identity, and raw status captures are outstanding. Do not begin live motion validation until those are available.
 
 The parser now exposes raw status fields without changing existing typed callbacks. This is tested against source-shaped sample reports only; target-machine parsing semantics still need live capture validation.
-The Makera codec and step-jog command formatter are covered by offline tests; no machine or Wi-Fi endpoint has been contacted.
+The Makera codec and step/continuous-jog protocol helpers are covered by offline tests; no machine or Wi-Fi endpoint has been contacted.

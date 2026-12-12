@@ -177,6 +177,9 @@ extern uint32_t parse_io_mode(char* params);
 // Data parsed from <...> status reports
 extern void show_limits(bool probe, const bool* limits, size_t n_axis);
 extern void show_state(const char* state);
+// Called for each key:value field in a status report. key and value are only
+// valid for the duration of the callback.
+extern void show_status_field(const char* key, const char* value);
 extern void show_dro(const pos_t* axes, const pos_t* wcos, bool isMpos, bool* limits, size_t n_axis);
 extern void show_file(const char* filename, file_percent_t percent);
 extern void show_linenum(int linenum);

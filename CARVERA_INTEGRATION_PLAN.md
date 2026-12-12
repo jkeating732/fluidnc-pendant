@@ -8,7 +8,8 @@ This file is the working checklist for the Carvera Air integration. Work is orga
 - [ ] **Wi-Fi interface verification:** confirm the target Carvera Air uses the documented Community Controller Wi-Fi path; verify network discovery/connection and capture read-only status responses. Source-level defaults are recorded below, but target hardware behavior is not yet verified.
 - [x] **Stable-release protocol mapping:** map the Community Controller `v2.3.0` connection, protocol negotiation, command/realtime encoding, and status-field conventions from source. Hardware/firmware-version behavior remains unverified.
 - [ ] **Live protocol verification:** compare target-machine firmware identity and read-only status responses with the stable-release source mapping.
-- [ ] **Read-only parser integration:** implement only verified Carvera status/state parsing and focused parser tests. Preserve current Grbl/FluidNC behavior.
+- [x] **Parser callback groundwork:** expose each raw `key:value` status field through an optional callback and make absent legacy `FS` values deterministic; add a focused C regression test.
+- [ ] **Read-only parser integration:** map verified Carvera status/state fields into application callbacks using captured target reports. Preserve current Grbl/FluidNC behavior.
 - [ ] **Step-jog integration:** after status handling is validated, add capability-gated incremental jog command generation and an explicit stop path; test without enabling motion by default.
 - [ ] **Continuous-jog integration:** only after step jogging is validated, add community-firmware continuous jog, keepalive, stop, and version/capability handling.
 - [ ] **Final documentation and regression check:** record verified behavior and run focused plus existing protocol/parser tests.
@@ -37,3 +38,5 @@ These are source-level findings, not proof that the target machine is reachable 
 ## Current status
 
 The source-level mapping is complete against `v2.3.0`. Hardware/network confirmation, target firmware identity, and raw status captures are outstanding. Do not begin live motion validation until those are available.
+
+The parser now exposes raw status fields without changing existing typed callbacks. This is tested against source-shaped sample reports only; target-machine parsing semantics still need live capture validation.

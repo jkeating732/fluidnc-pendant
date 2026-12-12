@@ -251,7 +251,7 @@ static void parse_status_report(char* field) {
     static pos_t wcos[MAX_N_AXIS] = { 0 };
 
     // feedrate,spindle_speed
-    uint32_t           fs[2];
+    uint32_t           fs[2] = { 0, 0 };
     override_percent_t frs[MAX_N_AXIS] = { 0 };
 
     size_t n_axis = 0;
@@ -263,7 +263,9 @@ static void parse_status_report(char* field) {
 
         // MPos:, WPos:, Bf:, Ln:, FS:, Pn:, WCO:, Ov:, A:, SD: (ISRs:, Heap:)
         char* value;
-        split(field, &value, ':');
+        if (split(field, &value, ':')) {
+            show_status_field(field, value);
+        }
 
         if (strcmp(field, "MPos") == 0) {
             // x,y,z,...
@@ -774,6 +776,10 @@ void __attribute__((weak)) handle_other(char* line) {}
 // Data parsed from <...> status reports
 void __attribute__((weak)) show_limits(bool probe, const bool* limits, size_t n_axis) {};
 void __attribute__((weak)) show_state(const char* state) {};
+void __attribute__((weak)) show_status_field(const char* key, const char* value) {
+    (void)key;
+    (void)value;
+}
 void __attribute__((weak)) show_dro(const pos_t* axes, const pos_t* wcos, bool isMpos, bool* limits, size_t n_axis) {}
 void __attribute__((weak)) show_file(const char* filename, file_percent_t percent) {}
 void __attribute__((weak)) show_spindle_coolant(int spindle, bool flood, bool mist) {}

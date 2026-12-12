@@ -77,6 +77,8 @@ The stable controller's status parser confirms the following common fields:
 
 The report field names overlap with Grbl but their payloads do not always have the same shape. Preserve raw values or use a Carvera-specific callback rather than interpreting these fields as standard Grbl fields without validation.
 
+The parser now provides an optional `show_status_field(key, value)` callback for every `key:value` status field, in addition to its existing typed callbacks. The field strings are only valid during the callback. Its legacy `FS` feed/spindle values now default to zero when `FS` is absent; the raw Carvera `F` and `S` values remain available to the application without being incorrectly coerced into Grbl's `FS` shape.
+
 ### 4. The community controller already implements the required concepts
 
 The [Carvera Community Controller](https://github.com/Carvera-Community/Carvera_Controller) contains the most useful open-source reference for integration behavior. Its pendant and controller code demonstrates support for:

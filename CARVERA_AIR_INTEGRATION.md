@@ -81,7 +81,7 @@ The parser now provides an optional `show_status_field(key, value)` callback for
 
 `MakeraProtocol.h` provides bounded frame encode/decode helpers for the Community Controller's Makera wire format. It does not open sockets, negotiate firmware mode, or issue commands automatically.
 
-It also provides `makera_encode_step_jog()` to format and frame one axis increment using the Community Controller's `$J <axis><delta> [F<feed>]` convention. `MAKERA_DEFAULT_JOG_FEED_MM_MIN` matches the controller's default jog feed of 10,000 mm/min; passing zero omits `F`, as when the controller is configured to use its firmware/default feed. The helper has no machine-specific travel or feed caps; the host application must validate those values and only send a frame after an explicit user jog action.
+It provides `makera_format_step_jog_command()` to generate the Community Controller's `$J <axis><delta> [F<feed>]` command as transport-independent text, and `makera_encode_step_jog()` as a convenience that wraps the command in a Makera frame. The text formatter does not append a line terminator; a host using newline-delimited Smoothie mode must add it, while Makera mode should use the frame wrapper. `MAKERA_DEFAULT_JOG_FEED_MM_MIN` matches the controller's default jog feed of 10,000 mm/min; passing zero omits `F`, as when the controller is configured to use its firmware/default feed. The library imposes no machine-specific travel or feed caps; the host application must validate those values and only send after an explicit user jog action.
 
 ### 4. The community controller already implements the required concepts
 

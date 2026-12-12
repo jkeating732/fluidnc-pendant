@@ -76,6 +76,35 @@ int main(void) {
     assert(received_length == sizeof(step_jog_default_feed) - 1);
     assert(memcmp(received_payload, step_jog_default_feed, received_length) == 0);
 
+    char step_jog_command[64];
+    static const char expected_step_jog_command[] = "$J X0.1000 F10000";
+    const size_t formatted_step_jog_length = makera_format_step_jog_command(
+        'x',
+        1000,
+        MAKERA_DEFAULT_JOG_FEED_MM_MIN,
+        step_jog_command,
+        sizeof(step_jog_command)
+    );
+    assert(formatted_step_jog_length == sizeof(expected_step_jog_command) - 1);
+    assert(strcmp(step_jog_command, expected_step_jog_command) == 0);
+
+    static const char expected_negative_step_jog_command[] = "$J A-0.0001";
+    assert(makera_format_step_jog_command('a', -1, 0, step_jog_command, sizeof(step_jog_command)) ==
+        sizeof(expected_negative_step_jog_command) - 1);
+    assert(strcmp(step_jog_command, expected_negative_step_jog_command) == 0);
+
+    static const char expected_minimum_distance[] = "$J Z-214748.3648 F4294967295";
+    assert(makera_format_step_jog_command(
+               'z',
+               INT32_MIN,
+               UINT32_MAX,
+               step_jog_command,
+               sizeof(step_jog_command)
+           ) == sizeof(expected_minimum_distance) - 1);
+    assert(strcmp(step_jog_command, expected_minimum_distance) == 0);
+    assert(makera_format_step_jog_command('X', 1000, 1000, step_jog_command, 8) == 0);
+    assert(step_jog_command[0] == '\0');
+
     static const uint8_t step_jog_omitted_feed[] = "$J X0.1000";
     const size_t step_jog_no_feed_length = makera_encode_step_jog('x', 1000, 0, frame, sizeof(frame));
     reset_capture();

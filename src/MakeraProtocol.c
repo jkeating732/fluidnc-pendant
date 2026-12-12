@@ -200,25 +200,24 @@ size_t makera_encode_realtime(uint8_t command, uint8_t* output, size_t output_ca
     return makera_encode_frame(MAKERA_CTRL_SINGLE, &command, 1, output, output_capacity);
 }
 
-size_t makera_encode_step_jog(
+size_t makera_format_step_jog_command(
     char axis,
     int32_t distance_1e4,
     uint32_t feed_mm_min,
-    uint8_t* output,
+    char* output,
     size_t output_capacity
 ) {
     axis = (char)toupper((unsigned char)axis);
-    if (strchr("XYZABC", axis) == NULL || distance_1e4 == 0) {
+    if (output == NULL || strchr("XYZABC", axis) == NULL || distance_1e4 == 0) {
         return 0;
     }
 
     const uint32_t magnitude = (uint32_t)(distance_1e4 < 0 ? -(int64_t)distance_1e4 : distance_1e4);
     const char* sign = distance_1e4 < 0 ? "-" : "";
-    char command[64];
     const int command_length = feed_mm_min == 0
         ? snprintf(
-              command,
-              sizeof(command),
+              output,
+              output_capacity,
               "$J %c%s%lu.%04lu",
               axis,
               sign,
@@ -226,8 +225,8 @@ size_t makera_encode_step_jog(
               (unsigned long)(magnitude % MAKERA_JOG_DISTANCE_SCALE)
           )
         : snprintf(
-              command,
-              sizeof(command),
+              output,
+              output_capacity,
               "$J %c%s%lu.%04lu F%lu",
               axis,
               sign,
@@ -235,9 +234,29 @@ size_t makera_encode_step_jog(
               (unsigned long)(magnitude % MAKERA_JOG_DISTANCE_SCALE),
               (unsigned long)feed_mm_min
           );
-    if (command_length < 0 || (size_t)command_length >= sizeof(command)) {
+    if (command_length < 0 || (size_t)command_length >= output_capacity) {
+        if (output_capacity != 0) {
+            output[0] = '\0';
+        }
         return 0;
     }
 
-    return makera_encode_control_command((const uint8_t*)command, (size_t)command_length, output, output_capacity);
+    return (size_t)command_length;
+}
+
+size_t makera_encode_step_jog(
+    char axis,
+    int32_t distance_1e4,
+    uint32_t feed_mm_min,
+    uint8_t* output,
+    size_t output_capacity
+) {
+    char command[64];
+    const size_t command_length =
+        makera_format_step_jog_command(axis, distance_1e4, feed_mm_min, command, sizeof(command));
+    if (command_length == 0) {
+        return 0;
+    }
+
+    return makera_encode_control_command((const uint8_t*)command, command_length, output, output_capacity);
 }

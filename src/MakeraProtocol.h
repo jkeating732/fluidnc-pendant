@@ -78,10 +78,23 @@ size_t makera_encode_control_command(
 
 size_t makera_encode_realtime(uint8_t command, uint8_t* output, size_t output_capacity);
 
-// Encode one Community Controller-style step jog. distance_1e4 is a signed
-// millimeter delta scaled by MAKERA_JOG_DISTANCE_SCALE. A zero feed omits F;
-// use MAKERA_DEFAULT_JOG_FEED_MM_MIN to match the controller's default. This
-// helper intentionally imposes no machine-specific distance or feed limits.
+// Format one Community Controller-style step jog as a NUL-terminated command.
+// The return value excludes the NUL, or is 0 for invalid input or insufficient
+// capacity. distance_1e4 is a signed millimeter delta scaled by
+// MAKERA_JOG_DISTANCE_SCALE. A zero feed omits F; use
+// MAKERA_DEFAULT_JOG_FEED_MM_MIN to match the controller's default. No
+// machine-specific distance or feed limits are imposed. The result has no
+// line terminator; the host selects framing/termination for its protocol mode.
+size_t makera_format_step_jog_command(
+    char axis,
+    int32_t distance_1e4,
+    uint32_t feed_mm_min,
+    char* output,
+    size_t output_capacity
+);
+
+// Format and Makera-frame one Community Controller-style step jog. This is a
+// convenience wrapper around makera_format_step_jog_command().
 size_t makera_encode_step_jog(
     char axis,
     int32_t distance_1e4,

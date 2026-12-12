@@ -12,6 +12,8 @@ extern "C" {
 #define MAKERA_FRAME_HEADER 0x8668
 #define MAKERA_FRAME_END 0x55AA
 #define MAKERA_MAX_FRAME_BODY 8200
+#define MAKERA_JOG_DISTANCE_SCALE 10000
+#define MAKERA_DEFAULT_JOG_FEED_MM_MIN 10000
 
 #define MAKERA_CTRL_SINGLE 0xA1
 #define MAKERA_CTRL_MULTI 0xA2
@@ -75,6 +77,18 @@ size_t makera_encode_control_command(
 );
 
 size_t makera_encode_realtime(uint8_t command, uint8_t* output, size_t output_capacity);
+
+// Encode one Community Controller-style step jog. distance_1e4 is a signed
+// millimeter delta scaled by MAKERA_JOG_DISTANCE_SCALE. A zero feed omits F;
+// use MAKERA_DEFAULT_JOG_FEED_MM_MIN to match the controller's default. This
+// helper intentionally imposes no machine-specific distance or feed limits.
+size_t makera_encode_step_jog(
+    char axis,
+    int32_t distance_1e4,
+    uint32_t feed_mm_min,
+    uint8_t* output,
+    size_t output_capacity
+);
 
 #ifdef __cplusplus
 }

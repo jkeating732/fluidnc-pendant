@@ -81,6 +81,8 @@ The parser now provides an optional `show_status_field(key, value)` callback for
 
 `MakeraProtocol.h` provides bounded frame encode/decode helpers for the Community Controller's Makera wire format. It does not open sockets, negotiate firmware mode, or issue commands automatically.
 
+It also provides `makera_encode_step_jog()` to format and frame one axis increment using the Community Controller's `$J <axis><delta> [F<feed>]` convention. `MAKERA_DEFAULT_JOG_FEED_MM_MIN` matches the controller's default jog feed of 10,000 mm/min; passing zero omits `F`, as when the controller is configured to use its firmware/default feed. The helper has no machine-specific travel or feed caps; the host application must validate those values and only send a frame after an explicit user jog action.
+
 ### 4. The community controller already implements the required concepts
 
 The [Carvera Community Controller](https://github.com/Carvera-Community/Carvera_Controller) contains the most useful open-source reference for integration behavior. Its pendant and controller code demonstrates support for:

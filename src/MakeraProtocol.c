@@ -2,6 +2,8 @@
 
 #include "MakeraProtocol.h"
 
+#include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 
 #define MAKERA_MIN_FRAME_BODY 3
@@ -196,4 +198,46 @@ size_t makera_encode_control_command(
 
 size_t makera_encode_realtime(uint8_t command, uint8_t* output, size_t output_capacity) {
     return makera_encode_frame(MAKERA_CTRL_SINGLE, &command, 1, output, output_capacity);
+}
+
+size_t makera_encode_step_jog(
+    char axis,
+    int32_t distance_1e4,
+    uint32_t feed_mm_min,
+    uint8_t* output,
+    size_t output_capacity
+) {
+    axis = (char)toupper((unsigned char)axis);
+    if (strchr("XYZABC", axis) == NULL || distance_1e4 == 0) {
+        return 0;
+    }
+
+    const uint32_t magnitude = (uint32_t)(distance_1e4 < 0 ? -(int64_t)distance_1e4 : distance_1e4);
+    const char* sign = distance_1e4 < 0 ? "-" : "";
+    char command[64];
+    const int command_length = feed_mm_min == 0
+        ? snprintf(
+              command,
+              sizeof(command),
+              "$J %c%s%lu.%04lu",
+              axis,
+              sign,
+              (unsigned long)(magnitude / MAKERA_JOG_DISTANCE_SCALE),
+              (unsigned long)(magnitude % MAKERA_JOG_DISTANCE_SCALE)
+          )
+        : snprintf(
+              command,
+              sizeof(command),
+              "$J %c%s%lu.%04lu F%lu",
+              axis,
+              sign,
+              (unsigned long)(magnitude / MAKERA_JOG_DISTANCE_SCALE),
+              (unsigned long)(magnitude % MAKERA_JOG_DISTANCE_SCALE),
+              (unsigned long)feed_mm_min
+          );
+    if (command_length < 0 || (size_t)command_length >= sizeof(command)) {
+        return 0;
+    }
+
+    return makera_encode_control_command((const uint8_t*)command, (size_t)command_length, output, output_capacity);
 }

@@ -66,9 +66,39 @@ int main(void) {
     assert(received_length == sizeof(command) - 1);
     assert(memcmp(received_payload, command, received_length) == 0);
 
-    frame[command_frame_length - 4] ^= 0x01;
+    static const uint8_t step_jog_default_feed[] = "$J X0.1000 F10000";
+    const size_t step_jog_length =
+        makera_encode_step_jog('x', 1000, MAKERA_DEFAULT_JOG_FEED_MM_MIN, frame, sizeof(frame));
+    assert(step_jog_length == sizeof(step_jog_default_feed) - 1 + 9);
     reset_capture();
-    assert(feed_frame(&decoder, frame, command_frame_length) == MAKERA_DECODE_INVALID);
+    assert(feed_frame(&decoder, frame, step_jog_length) == MAKERA_DECODE_FRAME);
+    assert(received_type == MAKERA_CTRL_MULTI);
+    assert(received_length == sizeof(step_jog_default_feed) - 1);
+    assert(memcmp(received_payload, step_jog_default_feed, received_length) == 0);
+
+    static const uint8_t step_jog_omitted_feed[] = "$J X0.1000";
+    const size_t step_jog_no_feed_length = makera_encode_step_jog('x', 1000, 0, frame, sizeof(frame));
+    reset_capture();
+    assert(feed_frame(&decoder, frame, step_jog_no_feed_length) == MAKERA_DECODE_FRAME);
+    assert(received_length == sizeof(step_jog_omitted_feed) - 1);
+    assert(memcmp(received_payload, step_jog_omitted_feed, received_length) == 0);
+
+    static const uint8_t step_jog_feed[] = "$J A-0.0001 F10000";
+    const size_t step_jog_feed_length = makera_encode_step_jog('a', -1, 10000, frame, sizeof(frame));
+    assert(step_jog_feed_length == sizeof(step_jog_feed) - 1 + 9);
+    reset_capture();
+    assert(feed_frame(&decoder, frame, step_jog_feed_length) == MAKERA_DECODE_FRAME);
+    assert(received_length == sizeof(step_jog_feed) - 1);
+    assert(memcmp(received_payload, step_jog_feed, received_length) == 0);
+
+    assert(makera_encode_step_jog('Q', 1000, 1000, frame, sizeof(frame)) == 0);
+    assert(makera_encode_step_jog('X', 0, 1000, frame, sizeof(frame)) == 0);
+
+    const size_t corrupt_frame_length =
+        makera_encode_control_command(command, sizeof(command) - 1, frame, sizeof(frame));
+    frame[corrupt_frame_length - 4] ^= 0x01;
+    reset_capture();
+    assert(feed_frame(&decoder, frame, corrupt_frame_length) == MAKERA_DECODE_INVALID);
     assert(received_count == 0);
 
     const size_t footer_frame_length = makera_encode_realtime('?', frame, sizeof(frame));

@@ -8,6 +8,7 @@ This file is the working checklist for the Carvera Air integration. Work is orga
 - [ ] **Wi-Fi interface verification:** confirm the target Carvera Air uses the documented Community Controller Wi-Fi path; verify network discovery/connection and capture read-only status responses. Source-level defaults are recorded below, but target hardware behavior is not yet verified.
 - [x] **Stable-release protocol mapping:** map the Community Controller `v2.3.0` connection, protocol negotiation, command/realtime encoding, and status-field conventions from source. Hardware/firmware-version behavior remains unverified.
 - [x] **Makera frame codec:** implement a transport-independent encoder/streaming decoder for the stable-release frame format, with CRC and invalid-input tests. TCP/Wi-Fi remains the host application's responsibility.
+- [x] **Step-jog command builder:** format one axis increment using the stable-release `$J` convention; expose the Community Controller's 10,000 mm/min default and allow `F` omission. No machine-specific caps are applied by the library.
 - [ ] **Live protocol verification:** compare target-machine firmware identity and read-only status responses with the stable-release source mapping.
 - [x] **Parser callback groundwork:** expose each raw `key:value` status field through an optional callback and make absent legacy `FS` values deterministic; add a focused C regression test.
 - [ ] **Read-only parser integration:** map verified Carvera status/state fields into application callbacks using captured target reports. Preserve current Grbl/FluidNC behavior.
@@ -26,6 +27,7 @@ This file is the working checklist for the Carvera Air integration. Work is orga
 - Status reports have `<state|field:value|...>` text inside the selected transport. `MPos`/`WPos` axis counts vary; `F`, `S`, and other optional Carvera fields have payload shapes that differ from standard Grbl.
 - The controller's continuous jog implementation uses `$J -c`, sends `Ctrl-Y` (`0x19`) to stop, and uses `?` + `Ctrl-Z` (`0x1A`) as Makera keepalive versus `?1` in Smoothie mode.
 - This library provides a separate `MakeraProtocol` frame codec; it does not implement network sockets or protocol autodetection.
+- The step-jog builder is an encoder only; machine-specific distance/feed validation and explicit user-triggered sending belong to the host application.
 
 These are source-level findings, not proof that the target machine is reachable on a particular network or that every firmware version behaves identically.
 

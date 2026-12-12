@@ -1,0 +1,81 @@
+// Use of this source code is governed by a GPLv3 license that can be found in the LICENSE file.
+
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define MAKERA_FRAME_HEADER 0x8668
+#define MAKERA_FRAME_END 0x55AA
+#define MAKERA_MAX_FRAME_BODY 8200
+
+#define MAKERA_CTRL_SINGLE 0xA1
+#define MAKERA_CTRL_MULTI 0xA2
+#define MAKERA_STATUS_RES 0x81
+#define MAKERA_DIAG_RES 0x82
+#define MAKERA_LOAD_INFO 0x83
+#define MAKERA_LOAD_FINISH 0x84
+#define MAKERA_LOAD_ERROR 0x85
+#define MAKERA_NORMAL_INFO 0x90
+
+typedef struct {
+    uint16_t body_length;
+    uint16_t body_received;
+    uint8_t state;
+    uint8_t body[MAKERA_MAX_FRAME_BODY];
+} makera_decoder_t;
+
+typedef enum {
+    MAKERA_DECODE_MORE,
+    MAKERA_DECODE_FRAME,
+    MAKERA_DECODE_INVALID,
+} makera_decode_result_t;
+
+typedef void (*makera_frame_callback_t)(
+    uint8_t type,
+    const uint8_t* payload,
+    size_t payload_length,
+    void* context
+);
+
+// Initialize one decoder per input stream before feeding bytes. The decoder
+// contains an 8 KiB frame buffer; allocate it statically on constrained targets.
+void makera_decoder_init(makera_decoder_t* decoder);
+// Returns MORE until a complete frame arrives, FRAME after a valid frame,
+// and INVALID when a frame has an invalid length, footer, or CRC. The callback
+// payload points into the decoder and is only valid for the duration of the call.
+makera_decode_result_t makera_decoder_feed(
+    makera_decoder_t* decoder,
+    uint8_t byte,
+    makera_frame_callback_t callback,
+    void* context
+);
+
+// Returns the encoded frame size, or 0 if the output buffer is too small or
+// the payload is invalid. The output format is header|length|type|payload|CRC|footer.
+size_t makera_encode_frame(
+    uint8_t type,
+    const uint8_t* payload,
+    size_t payload_length,
+    uint8_t* output,
+    size_t output_capacity
+);
+
+// Encode one command per frame. The command must be nonempty and contain no
+// CR/LF; the wire payload itself is not newline-terminated.
+size_t makera_encode_control_command(
+    const uint8_t* command,
+    size_t command_length,
+    uint8_t* output,
+    size_t output_capacity
+);
+
+size_t makera_encode_realtime(uint8_t command, uint8_t* output, size_t output_capacity);
+
+#ifdef __cplusplus
+}
+#endif

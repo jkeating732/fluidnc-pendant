@@ -64,7 +64,7 @@ The Wi-Fi TCP stream is separate from the machine protocol:
 - On connect, the controller sends the raw ASCII probe `echo echo\n` up to three times. An `echo` response selects legacy Smoothie text mode; no response selects Makera framed mode. This probe does not request motion, but it is a command, so the connection sequence is not strictly status-query-only.
 - In Smoothie mode, G-code is newline-delimited and realtime bytes are sent raw.
 - In Makera mode, G-code commands are sent in `CTRL_MULTI` frames (`0xA2`) and realtime bytes in `CTRL_SINGLE` frames (`0xA1`). Frames use header `0x8668` and end marker `0x55AA`.
-- Incoming Makera status responses are decoded from frames before the controller receives the text status report. The parser library cannot consume the TCP byte stream directly in Makera mode without an equivalent frame adapter.
+- Incoming Makera status responses are decoded from frames before the controller receives the text status report. This library now includes a transport-independent Makera frame encoder/decoder; the host application still owns Wi-Fi/TCP and must pass decoded text payloads to the line parser.
 - `$J` and `$J -c` are sent as normal commands. In continuous mode, the controller sends `Ctrl-Y` (`0x19`) to stop. While jogging, status keepalive is `?` + `Ctrl-Z` (`0x1A`) in Makera mode, versus `?1` in Smoothie mode; each character is encoded by the selected protocol.
 
 The stable controller's status parser confirms the following common fields:
@@ -78,6 +78,8 @@ The stable controller's status parser confirms the following common fields:
 The report field names overlap with Grbl but their payloads do not always have the same shape. Preserve raw values or use a Carvera-specific callback rather than interpreting these fields as standard Grbl fields without validation.
 
 The parser now provides an optional `show_status_field(key, value)` callback for every `key:value` status field, in addition to its existing typed callbacks. The field strings are only valid during the callback. Its legacy `FS` feed/spindle values now default to zero when `FS` is absent; the raw Carvera `F` and `S` values remain available to the application without being incorrectly coerced into Grbl's `FS` shape.
+
+`MakeraProtocol.h` provides bounded frame encode/decode helpers for the Community Controller's Makera wire format. It does not open sockets, negotiate firmware mode, or issue commands automatically.
 
 ### 4. The community controller already implements the required concepts
 

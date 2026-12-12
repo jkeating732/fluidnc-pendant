@@ -11,5 +11,5 @@
     "url": "https://github.com/bdring/GrblParser.git"
   },
   "version": "1.0.0",
-  "headers": ["GrblParserC.h", "e4math.h", "Realtime.h", "alarm.h"]
+  "headers": ["GrblParserC.h", "e4math.h", "Realtime.h", "MakeraProtocol.h", "alarm.h"]
 }

@@ -7,6 +7,7 @@ This file is the working checklist for the Carvera Air integration. Work is orga
 - [x] **Repository research:** inspect the parser, Makera firmware, and Community Controller architecture.
 - [ ] **Wi-Fi interface verification:** confirm the target Carvera Air uses the documented Community Controller Wi-Fi path; verify network discovery/connection and capture read-only status responses. Source-level defaults are recorded below, but target hardware behavior is not yet verified.
 - [x] **Stable-release protocol mapping:** map the Community Controller `v2.3.0` connection, protocol negotiation, command/realtime encoding, and status-field conventions from source. Hardware/firmware-version behavior remains unverified.
+- [x] **Makera frame codec:** implement a transport-independent encoder/streaming decoder for the stable-release frame format, with CRC and invalid-input tests. TCP/Wi-Fi remains the host application's responsibility.
 - [ ] **Live protocol verification:** compare target-machine firmware identity and read-only status responses with the stable-release source mapping.
 - [x] **Parser callback groundwork:** expose each raw `key:value` status field through an optional callback and make absent legacy `FS` values deterministic; add a focused C regression test.
 - [ ] **Read-only parser integration:** map verified Carvera status/state fields into application callbacks using captured target reports. Preserve current Grbl/FluidNC behavior.
@@ -24,6 +25,7 @@ This file is the working checklist for the Carvera Air integration. Work is orga
 - Smoothie commands use newline-delimited text and raw realtime bytes. Makera commands use `CTRL_MULTI` (`0xA2`) frames and realtime bytes use `CTRL_SINGLE` (`0xA1`) frames; incoming status text is also carried in frames.
 - Status reports have `<state|field:value|...>` text inside the selected transport. `MPos`/`WPos` axis counts vary; `F`, `S`, and other optional Carvera fields have payload shapes that differ from standard Grbl.
 - The controller's continuous jog implementation uses `$J -c`, sends `Ctrl-Y` (`0x19`) to stop, and uses `?` + `Ctrl-Z` (`0x1A`) as Makera keepalive versus `?1` in Smoothie mode.
+- This library provides a separate `MakeraProtocol` frame codec; it does not implement network sockets or protocol autodetection.
 
 These are source-level findings, not proof that the target machine is reachable on a particular network or that every firmware version behaves identically.
 
@@ -40,3 +42,4 @@ These are source-level findings, not proof that the target machine is reachable 
 The source-level mapping is complete against `v2.3.0`. Hardware/network confirmation, target firmware identity, and raw status captures are outstanding. Do not begin live motion validation until those are available.
 
 The parser now exposes raw status fields without changing existing typed callbacks. This is tested against source-shaped sample reports only; target-machine parsing semantics still need live capture validation.
+The Makera codec is transport-independent and covered by offline tests; no machine or Wi-Fi endpoint has been contacted.

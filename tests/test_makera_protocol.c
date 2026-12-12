@@ -1,0 +1,97 @@
+#include "MakeraProtocol.h"
+
+#include <assert.h>
+#include <string.h>
+
+static size_t received_count;
+static uint8_t received_type;
+static uint8_t received_payload[32];
+static size_t received_length;
+
+static void on_frame(uint8_t type, const uint8_t* payload, size_t length, void* context) {
+    (void)context;
+    assert(length <= sizeof(received_payload));
+    received_count++;
+    received_type = type;
+    received_length = length;
+    memcpy(received_payload, payload, length);
+}
+
+static void reset_capture(void) {
+    received_count = 0;
+    received_type = 0;
+    received_length = 0;
+    memset(received_payload, 0, sizeof(received_payload));
+}
+
+static makera_decode_result_t feed_frame(makera_decoder_t* decoder, const uint8_t* frame, size_t frame_length) {
+    makera_decode_result_t result = MAKERA_DECODE_MORE;
+    for (size_t i = 0; i < frame_length; ++i) {
+        result = makera_decoder_feed(decoder, frame[i], on_frame, NULL);
+    }
+    return result;
+}
+
+int main(void) {
+    static const uint8_t expected_realtime[] = {
+        0x86, 0x68, 0x00, 0x04, 0xA1, 0x3F, 0x35, 0x33, 0x55, 0xAA,
+    };
+    uint8_t frame[64];
+    const size_t frame_length = makera_encode_realtime('?', frame, sizeof(frame));
+    assert(frame_length == sizeof(expected_realtime));
+    assert(memcmp(frame, expected_realtime, sizeof(expected_realtime)) == 0);
+
+    makera_decoder_t decoder;
+    makera_decoder_init(&decoder);
+    reset_capture();
+    for (size_t i = 0; i < frame_length - 1; ++i) {
+        assert(makera_decoder_feed(&decoder, frame[i], on_frame, NULL) == MAKERA_DECODE_MORE);
+    }
+    assert(received_count == 0);
+    assert(makera_decoder_feed(&decoder, frame[frame_length - 1], on_frame, NULL) == MAKERA_DECODE_FRAME);
+    assert(received_count == 1);
+    assert(received_type == MAKERA_CTRL_SINGLE);
+    assert(received_length == 1);
+    assert(received_payload[0] == '?');
+
+    static const uint8_t command[] = "$J X0.1";
+    const size_t command_frame_length =
+        makera_encode_control_command(command, sizeof(command) - 1, frame, sizeof(frame));
+    assert(command_frame_length == sizeof(command) - 1 + 9);
+    assert(frame[4] == MAKERA_CTRL_MULTI);
+    reset_capture();
+    assert(feed_frame(&decoder, frame, command_frame_length) == MAKERA_DECODE_FRAME);
+    assert(received_count == 1);
+    assert(received_type == MAKERA_CTRL_MULTI);
+    assert(received_length == sizeof(command) - 1);
+    assert(memcmp(received_payload, command, received_length) == 0);
+
+    frame[command_frame_length - 4] ^= 0x01;
+    reset_capture();
+    assert(feed_frame(&decoder, frame, command_frame_length) == MAKERA_DECODE_INVALID);
+    assert(received_count == 0);
+
+    const size_t footer_frame_length = makera_encode_realtime('?', frame, sizeof(frame));
+    frame[footer_frame_length - 1] ^= 0x01;
+    assert(feed_frame(&decoder, frame, footer_frame_length) == MAKERA_DECODE_INVALID);
+
+    static const uint8_t invalid_length[] = { 0x86, 0x68, 0x20, 0x09 };
+    reset_capture();
+    assert(feed_frame(&decoder, invalid_length, sizeof(invalid_length)) == MAKERA_DECODE_INVALID);
+    const size_t recovery_frame_length = makera_encode_realtime('?', frame, sizeof(frame));
+    assert(feed_frame(&decoder, frame, recovery_frame_length) == MAKERA_DECODE_FRAME);
+    assert(received_count == 1);
+    assert(received_type == MAKERA_CTRL_SINGLE);
+    assert(received_payload[0] == '?');
+
+    reset_capture();
+    assert(makera_encode_control_command(command, sizeof(command) - 1, frame, 8) == 0);
+    assert(makera_encode_control_command((const uint8_t*)"$J X0.1\nG0X0", 12, frame, sizeof(frame)) == 0);
+    assert(makera_encode_frame(MAKERA_CTRL_MULTI, NULL, 1, frame, sizeof(frame)) == 0);
+    assert(makera_encode_realtime('?', frame, 9) == 0);
+    static uint8_t oversized_payload[MAKERA_MAX_FRAME_BODY - 2];
+    assert(makera_encode_frame(MAKERA_CTRL_MULTI, oversized_payload, sizeof(oversized_payload), frame, sizeof(frame)) == 0);
+    assert(makera_decoder_feed(NULL, 0, on_frame, NULL) == MAKERA_DECODE_INVALID);
+
+    return 0;
+}

@@ -44,11 +44,22 @@ The official [Carvera firmware repository](https://github.com/MakeraInc/CarveraF
 - exposes Carvera-specific status fields
 - has a GRBL-like line/query interface for the controller
 
-### 2. The community controller already implements the required concepts
+### 2. Wi-Fi transport is a concrete starting point
+
+The Community Controller source provides a Wi-Fi transport for TCP command/status traffic and UDP machine discovery:
+
+- The default TCP port is `2222`; an address can also specify a port.
+- UDP port `3333` is used by the machine detector, which listens for machine advertisements containing the name, IP, port, and busy state.
+- The Carvera Air configuration includes the default machine name `CARVERA_AIR_01001`.
+- The controller connects its Wi-Fi stream to a separate communication-protocol session. It supports both legacy newline-delimited Smoothie traffic and Makera framed traffic, and can detect a protocol transition.
+
+This confirms the Community Controller's Wi-Fi implementation is relevant to Carvera Air and gives us source-level defaults to follow. It does **not** by itself verify the network configuration or exact response behavior of a particular Carvera Air. Confirm these on the target machine before relying on them.
+
+### 3. The community controller already implements the required concepts
 
 The [Carvera Community Controller](https://github.com/Carvera-Community/Carvera_Controller) contains the most useful open-source reference for integration behavior. Its pendant and controller code demonstrates support for:
 
-- USB and Wi-Fi streams
+- Wi-Fi and USB streams
 - WHB04 pendant HID input
 - gamepad input
 - step and continuous jogging
@@ -66,7 +77,7 @@ The community controller has special continuous-jog handling:
 
 These behaviors are not present in the base Grbl/FluidNC protocol assumptions.
 
-### 3. Status reports contain more than basic Grbl fields
+### 4. Status reports contain more than basic Grbl fields
 
 The firmware status report is stateful and may include fields in addition to `MPos` and `WPos`, including:
 
@@ -83,11 +94,11 @@ The firmware status report is stateful and may include fields in addition to `MP
 
 The parser would need to ignore unknown fields safely and retain callbacks for fields that an application wants to display.
 
-### 4. State names differ from a standard GRBL subset
+### 5. State names differ from a standard GRBL subset
 
 The firmware may report `Idle`, `Run`, `Hold`, `Home`, `Alarm`, `Sleep`, `Pause`, `Wait`, and `Tool`. Some of these require application-specific UI behavior or feature gating.
 
-### 5. Community firmware detection matters
+### 6. Community firmware detection matters
 
 The community controller gates capabilities by firmware detection and version. Examples include:
 

@@ -1,0 +1,35 @@
+# Carvera Air Integration Plan
+
+This file is the working checklist for the Carvera Air integration. Work is organized into small milestones; each completed milestone should be validated, committed, and pushed before moving on.
+
+## Milestones
+
+- [x] **Repository research:** inspect the parser, Makera firmware, and Community Controller architecture.
+- [ ] **Wi-Fi interface verification:** confirm the target Carvera Air uses the documented Community Controller Wi-Fi path; verify network discovery/connection and capture read-only status responses. Source-level defaults are recorded below, but target hardware behavior is not yet verified.
+- [ ] **Protocol mapping:** map connection setup, Smoothie/Makera protocol detection, command encoding, realtime bytes, status reports, firmware identity, and supported capabilities.
+- [ ] **Read-only parser integration:** implement only verified Carvera status/state parsing and focused parser tests. Preserve current Grbl/FluidNC behavior.
+- [ ] **Step-jog integration:** after status handling is validated, add capability-gated incremental jog command generation and an explicit stop path; test without enabling motion by default.
+- [ ] **Continuous-jog integration:** only after step jogging is validated, add community-firmware continuous jog, keepalive, stop, and version/capability handling.
+- [ ] **Final documentation and regression check:** record verified behavior and run focused plus existing protocol/parser tests.
+
+## Verified from Community Controller source
+
+- The project has a Carvera Air config (`config_ca1.json`) with default machine name `CARVERA_AIR_01001`.
+- Wi-Fi TCP command/status transport defaults to port `2222`.
+- The machine detector listens on UDP port `3333` for advertisements containing the machine name, address, port, and busy flag.
+- The controller separates its TCP stream transport from its communication protocol. The protocol session supports legacy newline-delimited Smoothie and Makera framed traffic.
+- The controller's continuous jog implementation uses `$J -c`, sends `Ctrl-Y` (`0x19`) to stop, and uses a protocol-dependent status keepalive while jogging.
+
+These are source-level findings, not proof that the target machine is reachable on a particular network or that every firmware version behaves identically.
+
+## Constraints and safety
+
+- Begin with connection and read-only status capture. Do not send motion commands during protocol discovery.
+- Do not assume the documented controller ports are available on every Carvera Air firmware/network configuration.
+- Keep Community Controller behavior and this library's existing Grbl/FluidNC behavior distinct; do not silently change existing defaults.
+- Hardware validation is required before claiming that status fields, axes, jog semantics, or realtime bytes are correct for the target machine.
+- Add physical WHB04/gamepad input only if it becomes part of the requested scope; it is not required for Wi-Fi protocol integration.
+
+## Current status
+
+The initial source review confirms a Carvera Air configuration and a Wi-Fi TCP/UDP implementation in the Community Controller. Hardware/network confirmation and raw status captures are outstanding, so protocol implementation must wait for that evidence.

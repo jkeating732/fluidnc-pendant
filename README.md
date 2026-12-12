@@ -13,3 +13,5 @@ arithmetic.
 See [CARVERA_AIR_INTEGRATION.md](CARVERA_AIR_INTEGRATION.md) for the
 Carvera/Smoothie protocol findings, compatibility assessment, and recommended
 validation steps.
+
+Track the staged work in [CARVERA_INTEGRATION_PLAN.md](CARVERA_INTEGRATION_PLAN.md).
